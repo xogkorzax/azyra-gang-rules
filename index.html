@@ -1,0 +1,751 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AZYRA | Gang Rules</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --red:#b5122b;
+  --darkred:#650d20;
+  --silver:#c7cbd2;
+  --bg:#090a0d;
+  --panel:#15171d;
+  --line:#30333b;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:radial-gradient(ellipse at top,#291018,#090a0d 65%);
+  color:#eee;
+  font-family:Arial,sans-serif;
+  line-height:1.65;
+}
+header {
+  text-align:center;
+  padding:40px 15px 30px;
+  background:#100b0e;
+  border-bottom:2px solid var(--red);
+}
+.logo {
+  font-size:55px;
+  font-weight:900;
+  letter-spacing:12px;
+}
+.logo span {color:var(--red)}
+header p {
+  color:var(--silver);
+  letter-spacing:4px;
+  font-size:11px;
+}
+.container {
+  max-width:950px;
+  margin:30px auto;
+  padding:0 15px 60px;
+}
+.intro {
+  background:#190e12;
+  border-left:4px solid var(--red);
+  padding:16px;
+  border-radius:7px;
+  color:#c9cbd0;
+}
+.toolbar {
+  display:flex;
+  gap:10px;
+  margin:22px 0;
+  flex-wrap:wrap;
+}
+input,textarea {
+  background:#0d0f14;
+  border:1px solid #41444c;
+  color:white;
+  padding:12px;
+  border-radius:6px;
+  width:100%;
+}
+#search {flex:1;min-width:180px}
+button {
+  background:var(--red);
+  color:white;
+  border:0;
+  border-radius:6px;
+  padding:11px 15px;
+  cursor:pointer;
+  font-weight:bold;
+}
+button:hover {filter:brightness(1.2)}
+.secondary {background:#30343c}
+.danger {background:#681326}
+.section {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+  overflow:hidden;
+  margin:18px 0;
+}
+.section-title {
+  background:linear-gradient(90deg,#680e21,#211319);
+  border-bottom:1px solid #702437;
+  padding:16px 20px;
+  font-size:20px;
+  margin:0;
+  color:#f1f1f3;
+}
+.rule {
+  padding:17px 20px;
+  border-bottom:1px solid var(--line);
+}
+.rule:last-child {border-bottom:0}
+.rule h3 {
+  color:#e1e3e7;
+  font-size:16px;
+  margin:0 0 8px;
+}
+.number {color:#e34b63}
+.rule ul {
+  padding-left:23px;
+  margin:0;
+  color:#c5c8cf;
+}
+.rule li {padding:3px 0}
+.adminbar {
+  display:flex;
+  gap:9px;
+  flex-wrap:wrap;
+  align-items:center;
+  background:#1d1117;
+  border:1px solid var(--red);
+  padding:14px;
+  border-radius:8px;
+  margin:20px 0;
+}
+.hidden {display:none!important}
+.editor {
+  background:#191b22;
+  padding:15px;
+  border:1px solid #555;
+  border-radius:8px;
+  margin:12px 0;
+}
+.editor input,.editor textarea {margin:6px 0 12px}
+.editor textarea {min-height:120px}
+.modal {
+  position:fixed;
+  inset:0;
+  background:#000d;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  z-index:10;
+}
+.modal-content {
+  width:100%;
+  max-width:400px;
+  background:#17191f;
+  border:1px solid var(--red);
+  border-radius:10px;
+  padding:23px;
+}
+.modal-content h2 {margin-top:0}
+.modal-content input {margin:8px 0 15px}
+footer {
+  text-align:center;
+  padding:25px;
+  color:#777;
+  font-size:12px;
+}
+.small {font-size:12px;color:#aeb2bb}
+@media(max-width:600px) {
+  .logo {font-size:40px;letter-spacing:8px}
+  .section-title {font-size:17px}
+  .rule {padding:15px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">AZYRA<span>.</span></div>
+  <p>GANG RULES & EXPECTATIONS</p>
+</header>
+
+<main class="container">
+
+<div class="intro">
+  All members are expected to read, understand and follow the rules below. These rules apply to all gang members and organisations. Failure to comply may result in disciplinary action.
+</div>
+
+<div class="toolbar">
+  <input id="search" placeholder="Search gang rules...">
+  <button class="secondary" id="loginButton">Admin Login</button>
+</div>
+
+<div id="adminBar" class="adminbar hidden">
+  <strong>ADMIN MODE</strong>
+  <button id="addSection">+ Add Section</button>
+  <button id="save">Save All Changes</button>
+  <button class="secondary" id="logout">Logout</button>
+</div>
+
+<div id="rules"></div>
+
+</main>
+
+<footer>AZYRA | GANG RULES</footer>
+
+<div id="loginModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Admin Login</h2>
+    <p class="small">Authorised management access only.</p>
+    <label>Email</label>
+    <input id="email" type="email" placeholder="Admin email">
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Password">
+    <button id="login">Login</button>
+    <button class="secondary" id="closeLogin">Cancel</button>
+    <p id="loginMessage" class="small"></p>
+  </div>
+</div>
+
+<script>
+
+// ========================================
+// SUPABASE CONNECTION
+// ========================================
+
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// ========================================
+// WEBSITE RULES
+// ========================================
+
+const originalRules = [
+
+{
+title:"📜 General Rules Everyone Is Expected to Obey",
+rules:[
+["1","Fair Play",[
+"Do not use out-of-character (OOC) information to gain an advantage over another gang.",
+"Do not exploit loopholes in the gang system. Report any you find."
+]],
+["2","Staff Intervention",[
+"Staff may step into conflicts or disputes to uphold the rules.",
+"All staff decisions are final. If you have concerns, submit an appeal ticket."
+]],
+["3","Identification Requirements",[
+"Wear clothing with at least 2 identifiable markers whenever you are in hostilities with another gang (exception: grinding/jobbing).",
+"Identifiable clothing is mandatory during gang tasks, objectives, and any official activity that requires identification."
+]],
+["4","Gang Conflicts",[
+"Randomly attacking rival gangs is strictly prohibited and will be punished. Every attack needs a valid roleplay reason.",
+"If a rival gang refuses to engage when you try to start a conflict, open a ticket and discuss it with staff."
+]],
+["5","Robbing and Handsing",[
+"You must have active beef with a gang to rob its members.",
+"Both parties must wear at least 1 identifier for handsing to be valid. This applies on top of the 2-identifier rule during hostilities.",
+"If robbing a rival gang member at gunpoint, you need a 3-on-1 advantage so they have reason to fear for their life. Otherwise, they may shoot back."
+]],
+["6","Immobilization and Robbery",[
+"A player who is immobilized (e.g. in a flipped car) must still act as though they fear for their life.",
+"Robberies require sufficient roleplay and a valid reason. Random or unprovoked robberies are prohibited. The only exceptions are hostile zones and Cayo Perico, where no prior interaction is needed.",
+"If a player complies with all demands during a robbery, you may not kill them afterwards."
+]],
+["7","Consecutive Robbing",[
+"Do not repeatedly visit hostile zones just to find victims to rob.",
+"Only illegal items can be robbed (except in Cayo Perico)."
+]],
+["8","Information Rules",[
+"Obtaining or sharing another gang's vendor or critical location information is prohibited without prior staff approval and valid roleplay justification.",
+"You may lie about owning a vendor to another org. If they find out, that's on you."
+]],
+["9","Org Compounds",[
+"You cannot go to an org's compound unless you are specifically invited or are in an active KOS with them."
+]]
+]},
+
+{
+title:"⚔️ Combat Conduct",
+rules:[
+["10","No Revenge After a Scene",[
+"Once a scene ends (death, retreat, or resolution), you may not chase the other party for payback without active beef.",
+"After you respawn, you may not return to the same scene or fight."
+]],
+["11","No Combat Logging",[
+"Leaving the server, crashing on purpose, or switching characters to avoid a fight, robbery, or hostage situation is a violation.",
+"If you crash, rejoin and tell the other party or staff straight away."
+]],
+["12","No Spawn or Hospital Camping",[
+"Do not wait at respawn points, hospitals, or compounds to kill players who have just died.",
+"The only exception is an approved KOS or war, where staff run the rounds."
+]],
+["13","Vehicle Conduct",[
+"Do not use vehicles as weapons without a valid roleplay reason (no random ramming).",
+"Drive-bys must follow the same beef and 3-step rules as any other attack."
+]],
+["14","Third Parties and Bystanders",[
+"Players with no connection to the beef must not be hurt, robbed, or hunted. Any interaction with them must follow the normal robbery rules.",
+"Non-involved members may not join mid-fight to help one side unless they are on the roster for that beef."
+]]
+]},
+
+{
+title:"🏷️ Tags, Roster and Cooldowns",
+rules:[
+["15","Tagged Members",[
+"Tagged roster members can participate in org beef.",
+"Tagged members who are not on the roster cannot participate in org beef, but can take part in any general hostile.",
+"Only tagged members appear on the boss menu."
+]],
+["16","Untagged Members",[
+"May wear org clothing unless in hostility.",
+"Cannot participate in hostility.",
+"Can scout and pick up dead bodies."
+]],
+["17","Tag Cooldowns",[
+"Tag cooldown is 3 days for all gang tiers.",
+"The cooldown still applies after disbands and org merges.",
+"People on cooldown may wear org clothing as long as it is not hostile.",
+"Hostile patch-overs still cause a 24-hour cooldown. You may join the org, but you cannot take part in any hostility for 24 hours after being untagged."
+]],
+["18","Removal of Gang Members (PK)",[
+"Soft PK: no application needed. It is up to the org.",
+"Hard PK: requires an application and a strong reason."
+]]
+]},
+
+{
+title:"🧑‍🤝‍🧑 Org Management",
+rules:[
+["19","Leader Responsibility",[
+"Leaders are responsible for their members' conduct on the server, in VC, and in tickets.",
+"Repeated member violations can count against the org as a whole."
+]],
+["20","Roster and Recruitment",[
+"Keep your roster current. Any change must be made through the boss menu or a ticket within 24 hours.",
+"New recruits must be briefed on these rules before taking part in any hostility."
+]],
+["21","Inactivity",[
+"An org with no leadership or roster activity for 7 days may be flagged for review or disbanded.",
+"Leaders must notify staff if they will be away for more than the 7 days."
+]],
+["22","Disbands and Merges",[
+"Disbands and merges must go through a ticket.",
+"Tag cooldowns still apply (see rule 17).",
+"Beef carries over to merged orgs unless staff rule otherwise."
+]]
+]},
+
+{
+title:"🤝 Hostility",
+rules:[
+["24","Squashing Beef",[
+"Agreed resolutions (demands paid, ceasefire, peace) must be posted in a ticket or logged with staff.",
+"After a beef is squashed, no hostile action may be taken over that issue.",
+"Breaking a ceasefire is treated as a rule violation."
+]]
+]},
+
+{
+title:"🔥 Hostility Process",
+rules:[
+["25","The 3-Step Hostile Rule",[
+"Step 1: Verbal. Initiate verbally with the other org.",
+"Step 2: Physical. Once initiation has happened, host a meeting with the opposing org to either squash the beef or escalate it. No guns. It is a physical meeting, so it ends in a punch-on, bat-on, or similar. Afterwards, the org that was approached decides whether to escalate or pay a demand to squash the beef. If your org continues, you must have another physical interaction.",
+"Step 3: All-out violence. Once both orgs have retaliated and the beef isn't squashed, you may use weapons and trot or do whatever is necessary. If it still can't be resolved, org leadership must contact each other and arrange a war. This goes to the high table for further escalation."
+]],
+["26","Hostage Taking",[
+"Hostage taking and robbing cannot happen at the same time. Choose one or the other.",
+"All identifier and robbing/handsing rules still apply.",
+"A hostage may be held for a maximum of 1 hour.",
+"Ransom prices to get a hostage back:",
+"Hangaround: 750k clean / 500k dirty",
+"Member: 2.5M clean / 1.5M dirty",
+"Leader: 5M clean / 4M dirty",
+"If a gang isn't complying with demands or isn't fearing for their member's life, notify gang staff so a soft PK can be organised.",
+"If a KOS can't be agreed within 24 hours, a hostage may be taken to force it."
+]]
+]},
+
+{
+title:"💀 KOS (Kill on Sight)",
+rules:[
+["27","Setting Up a KOS",[
+"Active beef must have been established for at least 24 hours.",
+"No ticket or approval from org management is needed to KOS another org. Don't abuse this.",
+"If you are in a KOS, notify gang staff."
+]],
+["28","KOS Requirements",[
+"You must be in your gang VC for the whole KOS.",
+"Both gangs must wear gang clothing (3 identifiers) and gang-coloured cars.",
+"No helmets.",
+"Max 2 scouts with identifiers on. They cannot shoot.",
+"Max 5 rounds in total.",
+"Police can only get involved if shot at. Don't abuse this to help yourself."
+]],
+["29","How a KOS Runs",[
+"A staff member joins your radio and tells you where to meet them (the 'OG spot').",
+"Once you die, you do not rejoin the radio until no one is left.",
+"Staff stay in VC with each other on the ops radio.",
+"When no one is left on either radio, staff announce the result, e.g. 'Round 1 goes to [gang].' Nobody rejoins, and everyone meets back at the OG spot.",
+"This repeats until an org wins.",
+"After a KOS, you may run the war either in claiming or in the streets, run the same way with staff."
+]],
+["30","Death Timer",[
+"If you die in a KOS, you cannot return for 10 minutes.",
+"In a war, you sit out the rest of the round.",
+"While on your death timer (or once dead in a war), take off your org clothing while you wait.",
+"Once dead, post your KIA in the designated channel."
+]]
+]},
+
+{
+title:"🛡️ War",
+rules:[
+["31","War Guidelines",[
+"A ticket must be created, with a clip submitted of a meeting declaring war.",
+"Both gang leaders are added to the ticket to agree on time and demands.",
+"You must be in your gang VC for the whole war.",
+"You have 1 life per round.",
+"Any gang tier is allowed 2 scouts, who cannot be hostile.",
+"The first gang to reach 3 rounds wins the war.",
+"Once a vendor has been declared on, it goes on cooldown for 1 week before it can be fought for again.",
+"If a war declaration is denied by the opposing gang, they must hand over the demands (within reason).",
+"A staff member joins your radio and gives you the OG spot, as in a KOS."
+]],
+["32","Vendor Rules",[
+"Vendor wars follow the war process in rule 31, including the 1-week cooldown.",
+"Do not harass or camp vendor locations outside of a declared hostility."
+]]
+]},
+
+{
+title:"🚔 Outside Interference, Events and Scouts",
+rules:[
+["33","Events and Crates",[
+"Orgs on strike may be restricted from events and crates (see rule 37).",
+"No bullying or blocking other orgs from events without active beef.",
+"Cheating or exploiting event mechanics results in a strike."
+]],
+["34","Police and EMS",[
+"Do not use police or EMS as a weapon against another org (e.g. baiting a response during a fight, or calling cops just to disrupt a roleplay).",
+"Police may only join a KOS under the conditions in rule 28.",
+"EMS must be treated as neutral. No attacking or robbing medics on duty."
+]],
+["35","Scouts and Spectators",[
+"Scouts must wear identifiers, must not shoot, and must not hinder the other side.",
+"No outside spectators or friends may relay positions or enemy info mid-fight (see rule 1)."
+]],
+["36","Cheating",[
+"You get one chance only. The second time your org is caught, it is force disbanded."
+]]
+]},
+
+{
+title:"🚨 Enforcement",
+rules:[
+["37","Gang Strikes",[
+"1st strike: 3 day hostile strike and a heavy fine.",
+"2nd strike: 1 week hostile strike, a very heavy fine, and removal of personal items.",
+"3rd strike: force disband.",
+"While on strikes, you may not take part in any org-on-org beef. Depending on circumstances, you may or may not be allowed in events and crates."
+]],
+["38","Clips and Evidence",[
+"Report violations in a ticket with a clip or screenshots, ideally with timestamps.",
+"Reports must be submitted within 2 hours of the incident.",
+"Clips must show the full scene, not just the final moment."
+]],
+["39","False Reports and Toxicity",[
+"Knowingly submitting a false or edited report is a strike offence.",
+"Don't argue staff decisions in public channels, in-city, or in other orgs' VCs.",
+"Respect staff and other players at all times, in character and out."
+]]
+]}
+
+];
+
+// ========================================
+// DISPLAY AND EDITING
+// ========================================
+
+let sections = structuredClone(originalRules);
+let isAdmin = false;
+
+const rulesElement = document.getElementById("rules");
+
+function render() {
+  const search = document.getElementById("search").value.toLowerCase();
+  rulesElement.innerHTML = "";
+
+  sections.forEach((section, si) => {
+    const matching = section.rules
+      .map((rule, ri) => ({rule,ri}))
+      .filter(x => (section.title + " " + x.rule.join(" ")).toLowerCase().includes(search));
+
+    if(search && !matching.length) return;
+
+    const box = document.createElement("section");
+    box.className = "section";
+
+    const title = document.createElement("h2");
+    title.className = "section-title";
+    title.textContent = section.title;
+    box.appendChild(title);
+
+    matching.forEach(({rule,ri}) => {
+      const article = document.createElement("article");
+      article.className = "rule";
+
+      const heading = document.createElement("h3");
+      heading.innerHTML =
+        `<span class="number">${escapeHTML(rule[0])}.</span> ${escapeHTML(rule[1])}`;
+      article.appendChild(heading);
+
+      const ul = document.createElement("ul");
+
+      rule[2].forEach(text => {
+        const li = document.createElement("li");
+        li.textContent = text;
+        ul.appendChild(li);
+      });
+
+      article.appendChild(ul);
+
+      if(isAdmin && !search) {
+        const controls = document.createElement("div");
+        controls.className = "toolbar";
+
+        const edit = document.createElement("button");
+        edit.className = "secondary";
+        edit.textContent = "Edit Rule";
+        edit.onclick = () => editRule(si,ri);
+
+        const del = document.createElement("button");
+        del.className = "danger";
+        del.textContent = "Delete Rule";
+        del.onclick = () => {
+          if(confirm("Delete this rule?")) {
+            sections[si].rules.splice(ri,1);
+            render();
+          }
+        };
+
+        controls.append(edit,del);
+        article.appendChild(controls);
+      }
+
+      box.appendChild(article);
+    });
+
+    if(isAdmin && !search) {
+      const controls = document.createElement("div");
+      controls.className = "toolbar";
+      controls.style.padding = "10px 18px";
+
+      const add = document.createElement("button");
+      add.textContent = "+ Add Rule";
+      add.onclick = () => {
+        section.rules.push(["NEW","New Rule",["Enter rule details here."]]);
+        render();
+      };
+
+      const edit = document.createElement("button");
+      edit.className = "secondary";
+      edit.textContent = "Edit Section Heading";
+      edit.onclick = () => {
+        const value = prompt("Section heading:",section.title);
+        if(value !== null) {
+          section.title = value;
+          render();
+        }
+      };
+
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Delete Section";
+      del.onclick = () => {
+        if(confirm("Delete this entire section?")) {
+          sections.splice(si,1);
+          render();
+        }
+      };
+
+      controls.append(add,edit,del);
+      box.appendChild(controls);
+    }
+
+    rulesElement.appendChild(box);
+  });
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function editRule(si,ri) {
+  const rule = sections[si].rules[ri];
+
+  const number = prompt("Rule number:",rule[0]);
+  if(number === null) return;
+
+  const heading = prompt("Rule heading:",rule[1]);
+  if(heading === null) return;
+
+  const details = prompt(
+    "Enter each bullet on a separate line:",
+    rule[2].join("\n")
+  );
+  if(details === null) return;
+
+  sections[si].rules[ri] = [
+    number,
+    heading,
+    details.split("\n").map(x => x.trim()).filter(Boolean)
+  ];
+
+  render();
+}
+
+// ========================================
+// SUPABASE ADMIN LOGIN
+// ========================================
+
+document.getElementById("loginButton").onclick = () =>
+  document.getElementById("loginModal").classList.remove("hidden");
+
+document.getElementById("closeLogin").onclick = () =>
+  document.getElementById("loginModal").classList.add("hidden");
+
+document.getElementById("login").onclick = async () => {
+  const message = document.getElementById("loginMessage");
+
+  const {error} = await db.auth.signInWithPassword({
+    email:document.getElementById("email").value,
+    password:document.getElementById("password").value
+  });
+
+  if(error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await checkAdmin();
+};
+
+async function checkAdmin() {
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user) {
+    isAdmin = false;
+    setAdminUI();
+    return;
+  }
+
+  const {data,error} = await db
+    .from("azyra_admins")
+    .select("user_id")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  isAdmin = !!data && !error;
+
+  if(!isAdmin) {
+    await db.auth.signOut();
+    document.getElementById("loginMessage").textContent =
+      "This account is not authorised.";
+  }
+
+  setAdminUI();
+
+  if(isAdmin) {
+    document.getElementById("loginModal").classList.add("hidden");
+    await loadSavedRules();
+  }
+}
+
+function setAdminUI() {
+  document.getElementById("adminBar").classList.toggle("hidden",!isAdmin);
+  document.getElementById("loginButton").classList.toggle("hidden",isAdmin);
+  render();
+}
+
+// ========================================
+// LOAD AND SAVE WEBSITE
+// ========================================
+
+async function loadSavedRules() {
+  const {data,error} = await db
+    .from("azyra_rules")
+    .select("content")
+    .eq("id",1)
+    .maybeSingle();
+
+  if(error) {
+    alert("Unable to load rules: " + error.message);
+    return;
+  }
+
+  if(data && data.content) {
+    sections = data.content;
+    render();
+  }
+}
+
+document.getElementById("save").onclick = async () => {
+  if(!isAdmin) return;
+
+  const {error} = await db.from("azyra_rules").upsert({
+    id:1,
+    content:sections,
+    updated_at:new Date().toISOString()
+  });
+
+  if(error) {
+    alert("Save failed: " + error.message);
+  } else {
+    alert("Azyra rules successfully saved!");
+  }
+};
+
+document.getElementById("addSection").onclick = () => {
+  const title = prompt("Enter the new section heading:");
+
+  if(title) {
+    sections.push({title,rules:[]});
+    render();
+  }
+};
+
+document.getElementById("logout").onclick = async () => {
+  await db.auth.signOut();
+  isAdmin = false;
+  sections = structuredClone(originalRules);
+  setAdminUI();
+};
+
+document.getElementById("search").addEventListener("input",render);
+
+(async function start() {
+  await checkAdmin();
+  render();
+
+  db.auth.onAuthStateChange(() => {
+    checkAdmin();
+  });
+})();
+
+</script>
+</body>
+</html>
